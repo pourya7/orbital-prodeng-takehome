@@ -3,11 +3,13 @@ import { type DragEvent, useCallback, useRef, useState } from "react";
 
 interface DocumentUploadProps {
 	onUpload: (file: File) => void;
+	onUploadMultiple?: (files: File[]) => void;
 	uploading?: boolean;
 }
 
 export function DocumentUpload({
 	onUpload,
+	onUploadMultiple,
 	uploading = false,
 }: DocumentUploadProps) {
 	const [dragOver, setDragOver] = useState(false);
@@ -27,12 +29,21 @@ export function DocumentUpload({
 		(e: DragEvent) => {
 			e.preventDefault();
 			setDragOver(false);
-			const file = e.dataTransfer.files[0];
-			if (file && file.type === "application/pdf") {
-				onUpload(file);
+			const droppedFiles = Array.from(e.dataTransfer.files).filter(
+				(f) => f.type === "application/pdf",
+			);
+			if (droppedFiles.length === 0) return;
+			if (droppedFiles.length === 1 && droppedFiles[0]) {
+				onUpload(droppedFiles[0]);
+			} else if (onUploadMultiple) {
+				onUploadMultiple(droppedFiles);
+			} else {
+				for (const file of droppedFiles) {
+					onUpload(file);
+				}
 			}
 		},
-		[onUpload],
+		[onUpload, onUploadMultiple],
 	);
 
 	const handleClick = useCallback(() => {
@@ -41,15 +52,23 @@ export function DocumentUpload({
 
 	const handleFileChange = useCallback(
 		(e: React.ChangeEvent<HTMLInputElement>) => {
-			const file = e.target.files?.[0];
-			if (file) {
-				onUpload(file);
+			const files = e.target.files;
+			if (!files || files.length === 0) return;
+			const fileArray = Array.from(files);
+			if (fileArray.length === 1 && fileArray[0]) {
+				onUpload(fileArray[0]);
+			} else if (onUploadMultiple) {
+				onUploadMultiple(fileArray);
+			} else {
+				for (const file of fileArray) {
+					onUpload(file);
+				}
 			}
 			if (fileInputRef.current) {
 				fileInputRef.current.value = "";
 			}
 		},
-		[onUpload],
+		[onUpload, onUploadMultiple],
 	);
 
 	return (
@@ -69,6 +88,7 @@ export function DocumentUpload({
 				ref={fileInputRef}
 				type="file"
 				accept=".pdf"
+				multiple
 				className="hidden"
 				onChange={handleFileChange}
 			/>
@@ -84,10 +104,10 @@ export function DocumentUpload({
 				<div className="flex flex-col items-center">
 					<Upload className="mb-3 h-10 w-10 text-neutral-400" />
 					<p className="text-sm font-medium text-neutral-600">
-						Upload a PDF document
+						Upload PDF documents
 					</p>
 					<p className="mt-1 text-xs text-neutral-400">
-						Click or drag and drop
+						Click or drag and drop &middot; Multiple files supported
 					</p>
 				</div>
 			)}

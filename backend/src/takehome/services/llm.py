@@ -14,10 +14,12 @@ agent = Agent(
         "You help lawyers review and understand documents during due diligence.\n\n"
         "IMPORTANT INSTRUCTIONS:\n"
         "- Answer questions based on the document content provided.\n"
-        "- When referencing specific parts of the document, cite the relevant section or clause.\n"
-        "- If the answer is not in the document, say so clearly. Do not fabricate information.\n"
+        "- When referencing specific parts of a document, cite the relevant section or clause "
+        "and mention which document (by filename) you are referencing.\n"
+        "- If multiple documents are provided, you can cross-reference information across them.\n"
+        "- If the answer is not in any of the documents, say so clearly. Do not fabricate information.\n"
         "- Be concise and precise. Lawyers value accuracy over verbosity.\n"
-        "- When you reference specific content, mention the section, clause, or page."
+        "- When you reference specific content, mention the document name, section, clause, or page."
     ),
 )
 
@@ -39,17 +41,33 @@ async def chat_with_document(
     user_message: str,
     document_text: str | None,
     conversation_history: list[dict[str, str]],
+    *,
+    document_texts: list[tuple[str, str]] | None = None,
 ) -> AsyncIterator[str]:
     """Stream a response to the user's message, yielding text chunks.
 
     Builds a prompt that includes document context and conversation history,
     then streams the response from the LLM.
+
+    Args:
+        document_texts: List of (filename, extracted_text) tuples for multi-document support.
+            If provided, takes precedence over document_text.
     """
     # Build the full prompt with context
     prompt_parts: list[str] = []
 
     # Add document context if available
-    if document_text:
+    if document_texts:
+        prompt_parts.append(
+            f"The following are the contents of {len(document_texts)} document(s) being discussed:\n"
+        )
+        for filename, text in document_texts:
+            prompt_parts.append(
+                f"<document filename=\"{filename}\">\n"
+                f"{text}\n"
+                f"</document>\n"
+            )
+    elif document_text:
         prompt_parts.append(
             "The following is the content of the document being discussed:\n\n"
             "<document>\n"

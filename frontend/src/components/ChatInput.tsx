@@ -7,14 +7,14 @@ interface ChatInputProps {
 	onSend: (content: string) => void;
 	onUpload: (file: File) => void;
 	disabled: boolean;
-	hasDocument: boolean;
+	documentCount: number;
 }
 
 export function ChatInput({
 	onSend,
 	onUpload,
 	disabled,
-	hasDocument,
+	documentCount,
 }: ChatInputProps) {
 	const [value, setValue] = useState("");
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -49,9 +49,11 @@ export function ChatInput({
 
 	const handleFileChange = useCallback(
 		(e: React.ChangeEvent<HTMLInputElement>) => {
-			const file = e.target.files?.[0];
-			if (file) {
-				onUpload(file);
+			const files = e.target.files;
+			if (files) {
+				for (const file of Array.from(files)) {
+					onUpload(file);
+				}
 			}
 			// Reset the input so the same file can be selected again
 			if (fileInputRef.current) {
@@ -71,22 +73,24 @@ export function ChatInput({
 								variant="ghost"
 								size="icon"
 								className="h-8 w-8 flex-shrink-0"
-								disabled={hasDocument}
 								onClick={() => fileInputRef.current?.click()}
 							>
 								<Paperclip className="h-4 w-4 text-neutral-500" />
 							</Button>
 						</div>
 					</TooltipTrigger>
-					{hasDocument && (
-						<TooltipContent>Document already uploaded</TooltipContent>
-					)}
+					<TooltipContent>
+						{documentCount > 0
+							? `${documentCount} document${documentCount !== 1 ? "s" : ""} attached — add more`
+							: "Attach PDF documents"}
+					</TooltipContent>
 				</Tooltip>
 
 				<input
 					ref={fileInputRef}
 					type="file"
 					accept=".pdf"
+					multiple
 					className="hidden"
 					onChange={handleFileChange}
 				/>

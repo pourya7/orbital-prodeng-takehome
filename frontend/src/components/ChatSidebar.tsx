@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { MessageSquarePlus, Trash2 } from "lucide-react";
+import { FileText, MessageSquarePlus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { relativeTime } from "../lib/utils";
 import type { Conversation } from "../types";
@@ -77,8 +77,14 @@ export function ChatSidebar({
 										<p className="truncate text-sm font-medium text-neutral-800">
 											{conversation.title}
 										</p>
-										<p className="mt-0.5 text-xs text-neutral-400">
+										<p className="mt-0.5 flex items-center gap-1 text-xs text-neutral-400">
 											{relativeTime(conversation.updated_at)}
+											{(conversation.document_count ?? 0) > 0 && (
+												<span className="ml-1 inline-flex items-center gap-0.5">
+													<FileText className="h-3 w-3" />
+													{conversation.document_count}
+												</span>
+											)}
 										</p>
 									</div>
 

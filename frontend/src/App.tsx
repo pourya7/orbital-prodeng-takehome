@@ -28,9 +28,12 @@ export default function App() {
 	} = useMessages(selectedId);
 
 	const {
+		documents,
 		document,
+		selectDocument,
 		upload,
-		refresh: refreshDocument,
+		uploadMultiple,
+		refresh: refreshDocuments,
 	} = useDocument(selectedId);
 
 	const handleSend = useCallback(
@@ -43,13 +46,24 @@ export default function App() {
 
 	const handleUpload = useCallback(
 		async (file: File) => {
-			const doc = await upload(file);
-			if (doc) {
-				refreshDocument();
+			const docs = await upload(file);
+			if (docs) {
+				refreshDocuments();
 				refreshConversations();
 			}
 		},
-		[upload, refreshDocument, refreshConversations],
+		[upload, refreshDocuments, refreshConversations],
+	);
+
+	const handleUploadMultiple = useCallback(
+		async (files: File[]) => {
+			const docs = await uploadMultiple(files);
+			if (docs) {
+				refreshDocuments();
+				refreshConversations();
+			}
+		},
+		[uploadMultiple, refreshDocuments, refreshConversations],
 	);
 
 	const handleCreate = useCallback(async () => {
@@ -74,13 +88,18 @@ export default function App() {
 					error={messagesError}
 					streaming={streaming}
 					streamingContent={streamingContent}
-					hasDocument={!!document}
+					documents={documents}
 					conversationId={selectedId}
 					onSend={handleSend}
 					onUpload={handleUpload}
+					onUploadMultiple={handleUploadMultiple}
 				/>
 
-				<DocumentViewer document={document} />
+				<DocumentViewer
+					documents={documents}
+					selectedDocument={document}
+					onSelectDocument={selectDocument}
+				/>
 			</div>
 		</TooltipProvider>
 	);

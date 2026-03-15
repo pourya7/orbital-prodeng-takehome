@@ -1,5 +1,11 @@
-import { ChevronLeft, ChevronRight, FileText, Loader2 } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import {
+	ChevronDown,
+	ChevronLeft,
+	ChevronRight,
+	FileText,
+	Loader2,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Document as PDFDocument, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
@@ -17,17 +23,49 @@ const MAX_WIDTH = 700;
 const DEFAULT_WIDTH = 400;
 
 interface DocumentViewerProps {
-	document: Document | null;
+	documents: Document[];
+	selectedDocument: Document | null;
+	onSelectDocument: (documentId: string) => void;
 }
 
-export function DocumentViewer({ document }: DocumentViewerProps) {
+export function DocumentViewer({
+	documents,
+	selectedDocument,
+	onSelectDocument,
+}: DocumentViewerProps) {
 	const [numPages, setNumPages] = useState<number>(0);
 	const [currentPage, setCurrentPage] = useState(1);
 	const [pdfLoading, setPdfLoading] = useState(true);
 	const [pdfError, setPdfError] = useState<string | null>(null);
 	const [width, setWidth] = useState(DEFAULT_WIDTH);
 	const [dragging, setDragging] = useState(false);
+	const [dropdownOpen, setDropdownOpen] = useState(false);
 	const containerRef = useRef<HTMLDivElement>(null);
+	const dropdownRef = useRef<HTMLDivElement>(null);
+
+	// Reset page when document changes
+	const selectedId = selectedDocument?.id;
+	useEffect(() => {
+		setCurrentPage(1);
+		setPdfLoading(true);
+		setPdfError(null);
+		setNumPages(0);
+	}, [selectedId]);
+
+	// Close dropdown on outside click
+	useEffect(() => {
+		if (!dropdownOpen) return;
+		const handleClick = (e: MouseEvent) => {
+			if (
+				dropdownRef.current &&
+				!dropdownRef.current.contains(e.target as Node)
+			) {
+				setDropdownOpen(false);
+			}
+		};
+		document.addEventListener("mousedown", handleClick);
+		return () => document.removeEventListener("mousedown", handleClick);
+	}, [dropdownOpen]);
 
 	const handleMouseDown = useCallback(
 		(e: React.MouseEvent) => {
@@ -58,21 +96,33 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
 		[width],
 	);
 
-	const pdfPageWidth = width - 48; // account for px-4 padding on each side
+	const pdfPageWidth = width - 48;
 
-	if (!document) {
+	if (documents.length === 0) {
 		return (
 			<div
 				style={{ width }}
 				className="flex h-full flex-shrink-0 flex-col items-center justify-center border-l border-neutral-200 bg-neutral-50"
 			>
 				<FileText className="mb-3 h-10 w-10 text-neutral-300" />
-				<p className="text-sm text-neutral-400">No document uploaded</p>
+				<p className="text-sm text-neutral-400">No documents uploaded</p>
 			</div>
 		);
 	}
 
-	const pdfUrl = getDocumentUrl(document.id);
+	if (!selectedDocument) {
+		return (
+			<div
+				style={{ width }}
+				className="flex h-full flex-shrink-0 flex-col items-center justify-center border-l border-neutral-200 bg-neutral-50"
+			>
+				<FileText className="mb-3 h-10 w-10 text-neutral-300" />
+				<p className="text-sm text-neutral-400">Select a document to view</p>
+			</div>
+		);
+	}
+
+	const pdfUrl = getDocumentUrl(selectedDocument.id);
 
 	return (
 		<div
@@ -88,15 +138,73 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
 				onMouseDown={handleMouseDown}
 			/>
 
-			{/* Header */}
-			<div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3">
-				<div className="min-w-0">
-					<p className="truncate text-sm font-medium text-neutral-800">
-						{document.filename}
-					</p>
-					<p className="text-xs text-neutral-400">
-						{document.page_count} page{document.page_count !== 1 ? "s" : ""}
-					</p>
+			{/* Header with document selector */}
+			<div className="border-b border-neutral-100 px-4 py-3">
+				<div ref={dropdownRef} className="relative">
+					<button
+						type="button"
+						onClick={() => setDropdownOpen(!dropdownOpen)}
+						className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-neutral-50"
+					>
+						<div className="min-w-0 flex-1">
+							<p className="truncate text-sm font-medium text-neutral-800">
+								{selectedDocument.filename}
+							</p>
+							<p className="text-xs text-neutral-400">
+								{selectedDocument.page_count} page
+								{selectedDocument.page_count !== 1 ? "s" : ""}
+								{documents.length > 1 && (
+									<span className="ml-1.5">
+										&middot; {documents.length} documents
+									</span>
+								)}
+							</p>
+						</div>
+						{documents.length > 1 && (
+							<ChevronDown
+								className={`ml-2 h-4 w-4 flex-shrink-0 text-neutral-400 transition-transform ${
+									dropdownOpen ? "rotate-180" : ""
+								}`}
+							/>
+						)}
+					</button>
+
+					{/* Dropdown menu */}
+					{dropdownOpen && documents.length > 1 && (
+						<div className="absolute right-0 left-0 z-20 mt-1 max-h-60 overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-lg">
+							{documents.map((doc) => (
+								<button
+									key={doc.id}
+									type="button"
+									onClick={() => {
+										onSelectDocument(doc.id);
+										setDropdownOpen(false);
+									}}
+									className={`flex w-full items-center gap-2 px-3 py-2 text-left transition-colors ${
+										doc.id === selectedDocument.id
+											? "bg-neutral-100"
+											: "hover:bg-neutral-50"
+									}`}
+								>
+									<FileText className="h-3.5 w-3.5 flex-shrink-0 text-neutral-400" />
+									<div className="min-w-0 flex-1">
+										<p className="truncate text-sm text-neutral-800">
+											{doc.filename}
+										</p>
+										<p className="text-xs text-neutral-400">
+											{doc.page_count} page
+											{doc.page_count !== 1 ? "s" : ""}
+										</p>
+									</div>
+									{doc.id === selectedDocument.id && (
+										<span className="text-xs font-medium text-neutral-500">
+											Viewing
+										</span>
+									)}
+								</button>
+							))}
+						</div>
+					)}
 				</div>
 			</div>
 
@@ -109,6 +217,7 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
 				)}
 
 				<PDFDocument
+					key={selectedDocument.id}
 					file={pdfUrl}
 					onLoadSuccess={({ numPages: pages }) => {
 						setNumPages(pages);

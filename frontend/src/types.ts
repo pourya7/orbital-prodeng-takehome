@@ -4,6 +4,7 @@ export interface Conversation {
 	created_at: string;
 	updated_at: string;
 	has_document: boolean;
+	document_count?: number;
 }
 
 export interface Message {
@@ -24,5 +25,5 @@ export interface Document {
 }
 
 export interface ConversationDetail extends Conversation {
-	document?: Document;
+	documents: Document[];
 }

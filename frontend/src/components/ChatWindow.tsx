@@ -1,6 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { useEffect, useRef } from "react";
-import type { Message } from "../types";
+import type { Document, Message } from "../types";
 import { ChatInput } from "./ChatInput";
 import { EmptyState } from "./EmptyState";
 import { MessageBubble, StreamingBubble } from "./MessageBubble";
@@ -11,10 +11,11 @@ interface ChatWindowProps {
 	error: string | null;
 	streaming: boolean;
 	streamingContent: string;
-	hasDocument: boolean;
+	documents: Document[];
 	conversationId: string | null;
 	onSend: (content: string) => void;
 	onUpload: (file: File) => void;
+	onUploadMultiple: (files: File[]) => void;
 }
 
 export function ChatWindow({
@@ -23,10 +24,11 @@ export function ChatWindow({
 	error,
 	streaming,
 	streamingContent,
-	hasDocument,
+	documents,
 	conversationId,
 	onSend,
 	onUpload,
+	onUploadMultiple,
 }: ChatWindowProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -66,21 +68,25 @@ export function ChatWindow({
 		return (
 			<div className="flex flex-1 flex-col bg-white">
 				<div className="flex flex-1 items-center justify-center">
-					{hasDocument ? (
+					{documents.length > 0 ? (
 						<div className="text-center">
 							<p className="text-sm text-neutral-500">
-								Document uploaded. Ask a question to get started.
+								{documents.length} document{documents.length !== 1 ? "s" : ""}{" "}
+								uploaded. Ask a question to get started.
 							</p>
 						</div>
 					) : (
-						<EmptyState onUpload={onUpload} />
+						<EmptyState
+							onUpload={onUpload}
+							onUploadMultiple={onUploadMultiple}
+						/>
 					)}
 				</div>
 				<ChatInput
 					onSend={onSend}
 					onUpload={onUpload}
 					disabled={streaming}
-					hasDocument={hasDocument}
+					documentCount={documents.length}
 				/>
 			</div>
 		);
@@ -107,7 +113,7 @@ export function ChatWindow({
 				onSend={onSend}
 				onUpload={onUpload}
 				disabled={streaming}
-				hasDocument={hasDocument}
+				documentCount={documents.length}
 			/>
 		</div>
 	);

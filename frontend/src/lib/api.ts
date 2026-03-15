@@ -72,14 +72,36 @@ export async function sendMessage(
 export async function uploadDocument(
 	conversationId: string,
 	file: File,
-): Promise<Document> {
+): Promise<Document[]> {
 	const formData = new FormData();
-	formData.append("file", file);
+	formData.append("files", file);
 	const res = await fetch(`${BASE}/conversations/${conversationId}/documents`, {
 		method: "POST",
 		body: formData,
 	});
-	return handleResponse<Document>(res);
+	return handleResponse<Document[]>(res);
+}
+
+export async function uploadDocuments(
+	conversationId: string,
+	files: File[],
+): Promise<Document[]> {
+	const formData = new FormData();
+	for (const file of files) {
+		formData.append("files", file);
+	}
+	const res = await fetch(`${BASE}/conversations/${conversationId}/documents`, {
+		method: "POST",
+		body: formData,
+	});
+	return handleResponse<Document[]>(res);
+}
+
+export async function fetchDocuments(
+	conversationId: string,
+): Promise<Document[]> {
+	const res = await fetch(`${BASE}/conversations/${conversationId}/documents`);
+	return handleResponse<Document[]>(res);
 }
 
 export function getDocumentUrl(documentId: string): string {
