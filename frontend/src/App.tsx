@@ -1,4 +1,5 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import type { SourceJumpTarget } from "./lib/citations";
 import { ChatSidebar } from "./components/ChatSidebar";
 import { ChatWindow } from "./components/ChatWindow";
 import { DocumentViewer } from "./components/DocumentViewer";
@@ -6,6 +7,10 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import { useConversations } from "./hooks/use-conversations";
 import { useDocument } from "./hooks/use-document";
 import { useMessages } from "./hooks/use-messages";
+
+function normalizeFilename(filename: string): string {
+	return filename.replace(/['"`]/g, "").trim().toLowerCase();
+}
 
 export default function App() {
 	const {
@@ -35,6 +40,33 @@ export default function App() {
 		uploadMultiple,
 		refresh: refreshDocuments,
 	} = useDocument(selectedId);
+
+	const [jumpTarget, setJumpTarget] = useState<{
+		page?: number;
+		key: number;
+	} | null>(null);
+
+	const handleJumpToSource = useCallback(
+		(target: SourceJumpTarget) => {
+			if (target.filename && documents.length > 0) {
+				const normalizedTarget = normalizeFilename(target.filename);
+				const match = documents.find((documentItem) => {
+					const normalizedDocument = normalizeFilename(documentItem.filename);
+					return (
+						normalizedDocument === normalizedTarget ||
+						normalizedDocument.includes(normalizedTarget) ||
+						normalizedTarget.includes(normalizedDocument)
+					);
+				});
+				if (match) {
+					selectDocument(match.id);
+				}
+			}
+
+			setJumpTarget({ page: target.page, key: Date.now() });
+		},
+		[documents, selectDocument],
+	);
 
 	const handleSend = useCallback(
 		async (content: string) => {
@@ -93,12 +125,14 @@ export default function App() {
 					onSend={handleSend}
 					onUpload={handleUpload}
 					onUploadMultiple={handleUploadMultiple}
+					onJumpToSource={handleJumpToSource}
 				/>
 
 				<DocumentViewer
 					documents={documents}
 					selectedDocument={document}
 					onSelectDocument={selectDocument}
+					jumpTarget={jumpTarget}
 				/>
 			</div>
 		</TooltipProvider>

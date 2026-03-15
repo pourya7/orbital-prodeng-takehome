@@ -26,12 +26,14 @@ interface DocumentViewerProps {
 	documents: Document[];
 	selectedDocument: Document | null;
 	onSelectDocument: (documentId: string) => void;
+	jumpTarget?: { page?: number; key: number } | null;
 }
 
 export function DocumentViewer({
 	documents,
 	selectedDocument,
 	onSelectDocument,
+	jumpTarget,
 }: DocumentViewerProps) {
 	const [numPages, setNumPages] = useState<number>(0);
 	const [currentPage, setCurrentPage] = useState(1);
@@ -42,6 +44,15 @@ export function DocumentViewer({
 	const [dropdownOpen, setDropdownOpen] = useState(false);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const dropdownRef = useRef<HTMLDivElement>(null);
+	const scrollAreaRef = useRef<HTMLDivElement>(null);
+
+	// Jump to page when jumpTarget changes
+	useEffect(() => {
+		if (jumpTarget?.page && jumpTarget.page >= 1 && jumpTarget.page <= numPages) {
+			setCurrentPage(jumpTarget.page);
+			scrollAreaRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+		}
+	}, [jumpTarget, numPages]);
 
 	// Reset page when document changes
 	const selectedId = selectedDocument?.id;
@@ -209,7 +220,7 @@ export function DocumentViewer({
 			</div>
 
 			{/* PDF content */}
-			<div className="flex-1 overflow-y-auto p-4">
+			<div ref={scrollAreaRef} className="flex-1 overflow-y-auto p-4">
 				{pdfError && (
 					<div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
 						{pdfError}

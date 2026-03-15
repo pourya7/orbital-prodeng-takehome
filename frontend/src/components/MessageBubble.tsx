@@ -3,12 +3,24 @@ import { Bot } from "lucide-react";
 import { Streamdown } from "streamdown";
 import "streamdown/styles.css";
 import type { Message } from "../types";
+import { CitationBar } from "./CitationBar";
+import {
+	parseAssistantContent,
+	type SourceJumpTarget,
+} from "../lib/citations";
 
 interface MessageBubbleProps {
 	message: Message;
+	onJumpToSource?: (target: SourceJumpTarget) => void;
 }
 
-export function MessageBubble({ message }: MessageBubbleProps) {
+export function MessageBubble({ message, onJumpToSource }: MessageBubbleProps) {
+	const parsedAssistantContent =
+		message.role === "assistant"
+			? parseAssistantContent(message.content)
+			: null;
+	const displayContent = parsedAssistantContent?.body ?? message.content;
+
 	if (message.role === "system") {
 		return (
 			<motion.div
@@ -32,7 +44,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
 			>
 				<div className="max-w-[75%] rounded-2xl rounded-br-md bg-neutral-100 px-4 py-2.5">
 					<p className="whitespace-pre-wrap text-sm text-neutral-800">
-						{message.content}
+						{displayContent}
 					</p>
 				</div>
 			</motion.div>
@@ -52,14 +64,13 @@ export function MessageBubble({ message }: MessageBubbleProps) {
 			</div>
 			<div className="min-w-0 max-w-[80%]">
 				<div className="prose">
-					<Streamdown>{message.content}</Streamdown>
+					<Streamdown>{displayContent}</Streamdown>
 				</div>
-				{message.sources_cited > 0 && (
-					<p className="mt-1.5 text-xs text-neutral-400">
-						{message.sources_cited} source
-						{message.sources_cited !== 1 ? "s" : ""} cited
-					</p>
-				)}
+				<CitationBar
+					count={message.sources_cited}
+					citations={parsedAssistantContent?.citations ?? []}
+					onJumpToSource={onJumpToSource}
+				/>
 			</div>
 		</motion.div>
 	);
@@ -70,6 +81,9 @@ interface StreamingBubbleProps {
 }
 
 export function StreamingBubble({ content }: StreamingBubbleProps) {
+	const parsedStreamingContent = parseAssistantContent(content);
+	const displayContent = parsedStreamingContent.body;
+
 	return (
 		<div className="flex gap-3 py-1.5">
 			<div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-neutral-900">
@@ -78,7 +92,7 @@ export function StreamingBubble({ content }: StreamingBubbleProps) {
 			<div className="min-w-0 max-w-[80%]">
 				{content ? (
 					<div className="prose">
-						<Streamdown mode="streaming">{content}</Streamdown>
+						<Streamdown mode="streaming">{displayContent}</Streamdown>
 					</div>
 				) : (
 					<div className="flex items-center gap-1 py-2">

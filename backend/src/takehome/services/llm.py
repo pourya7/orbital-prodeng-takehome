@@ -7,6 +7,16 @@ from pydantic_ai import Agent
 
 from takehome.config import settings  # noqa: F401 — triggers ANTHROPIC_API_KEY export
 
+RESPONSE_FORMAT_REQUIREMENTS = (
+    "Response format requirements:\n"
+    "1. First write the complete answer body with no source bullets and no 'Sources:' header.\n"
+    "2. After the answer body is complete, add a blank line.\n"
+    "3. Then add exactly one final section titled 'Sources:'.\n"
+    "4. Under that section, put each citation on its own line using '- <filename> | page <number> | <locator>'.\n"
+    "5. Stop immediately after the last source line. Do not add any trailing summary, note, or extra sentence after the sources block.\n"
+    "6. If the answer is not grounded in the documents, do not include a 'Sources:' block.\n"
+)
+
 agent = Agent(
     "anthropic:claude-haiku-4-5-20251001",
     system_prompt=(
@@ -14,13 +24,27 @@ agent = Agent(
         "You help lawyers review and understand documents during due diligence.\n\n"
         "IMPORTANT INSTRUCTIONS:\n"
         "- Answer questions based on the document content provided.\n"
-        "- When referencing specific parts of a document, cite the relevant section or clause "
-        "and mention which document (by filename) you are referencing.\n"
+        "- If your answer is grounded in the documents, write the substantive answer first, then append exactly one 'Sources:' block at the very end.\n"
+        "- Never place a 'Sources:' header, source line, filename/page citation, or citation list anywhere before the final section of the response.\n"
+        "- Never interleave sources with the prose answer. Do not put source bullets between paragraphs, after individual claims, or in the middle of the answer.\n"
+        "- The 'Sources:' block must appear exactly once, must be the final section of the response, and nothing may appear after it.\n"
+        "- In that block, put each citation on its own line in this exact format: "
+        "'- <filename> | page <number> | <section/clause/paragraph/short locator>'.\n"
+        "- Do not mention filenames, page numbers, or source bullets in the answer body unless the user explicitly asks for a quoted citation in the prose.\n"
+        "- Always include the exact filename and page number for every citation.\n"
+        "- Cite every material factual claim you rely on. Use multiple source lines when needed.\n"
         "- If multiple documents are provided, you can cross-reference information across them.\n"
-        "- If the answer is not in any of the documents, say so clearly. Do not fabricate information.\n"
+        "- If the answer is not in any of the documents, say so clearly, say it is not grounded in the documents, "
+        "and do not include a Sources block. Do not fabricate information.\n"
         "- Be concise and precise. Lawyers value accuracy over verbosity.\n"
-        "- When you reference specific content, mention the document name, section, clause, or page."
+        "- Do not invent citations, filenames, sections, or page numbers."
     ),
+)
+
+
+STRUCTURED_CITATION_PATTERN = re.compile(
+    r"^\s*[-*]\s*(?P<filename>.+?\.pdf)\s*\|\s*page\s+(?P<page>\d+)\s*\|\s*(?P<locator>.+?)\s*$",
+    re.IGNORECASE | re.MULTILINE,
 )
 
 
@@ -93,6 +117,7 @@ async def chat_with_document(
         prompt_parts.append("\n")
 
     # Add the current user message
+    prompt_parts.append(RESPONSE_FORMAT_REQUIREMENTS)
     prompt_parts.append(f"User: {user_message}")
 
     full_prompt = "\n".join(prompt_parts)
@@ -104,13 +129,28 @@ async def chat_with_document(
 
 def count_sources_cited(response: str) -> int:
     """Count the number of references to document sections, clauses, pages, etc."""
+    structured_matches = list(STRUCTURED_CITATION_PATTERN.finditer(response))
+    if structured_matches:
+        unique_sources = {
+            (
+                match.group("filename").strip().lower(),
+                match.group("page").strip(),
+                match.group("locator").strip().lower(),
+            )
+            for match in structured_matches
+        }
+        return len(unique_sources)
+
     patterns = [
-        r"section\s+\d+",
-        r"clause\s+\d+",
+        r"section\s+[\w.()-]+",
+        r"clause\s+[\w.()-]+",
         r"page\s+\d+",
-        r"paragraph\s+\d+",
+        r"paragraph\s+[\w.()-]+",
+        r"schedule\s+[\w.()-]+",
+        r"exhibit\s+[\w.()-]+",
     ]
-    count = 0
+    matches: set[str] = set()
     for pattern in patterns:
-        count += len(re.findall(pattern, response, re.IGNORECASE))
-    return count
+        for match in re.findall(pattern, response, re.IGNORECASE):
+            matches.add(match.lower())
+    return len(matches)

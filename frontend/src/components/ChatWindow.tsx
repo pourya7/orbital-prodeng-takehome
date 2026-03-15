@@ -1,5 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { useEffect, useRef } from "react";
+import type { SourceJumpTarget } from "../lib/citations";
 import type { Document, Message } from "../types";
 import { ChatInput } from "./ChatInput";
 import { EmptyState } from "./EmptyState";
@@ -16,6 +17,7 @@ interface ChatWindowProps {
 	onSend: (content: string) => void;
 	onUpload: (file: File) => void;
 	onUploadMultiple: (files: File[]) => void;
+	onJumpToSource?: (target: SourceJumpTarget) => void;
 }
 
 export function ChatWindow({
@@ -29,6 +31,7 @@ export function ChatWindow({
 	onSend,
 	onUpload,
 	onUploadMultiple,
+	onJumpToSource,
 }: ChatWindowProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -103,7 +106,11 @@ export function ChatWindow({
 			<div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-4">
 				<div className="mx-auto max-w-2xl space-y-1">
 					{messages.map((message) => (
-						<MessageBubble key={message.id} message={message} />
+						<MessageBubble
+							key={message.id}
+							message={message}
+							onJumpToSource={onJumpToSource}
+						/>
 					))}
 					{streaming && <StreamingBubble content={streamingContent} />}
 				</div>
